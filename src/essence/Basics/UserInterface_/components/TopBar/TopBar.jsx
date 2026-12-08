@@ -324,6 +324,12 @@ function TopBar({ userInterface }) {
                             {window.mmgisglobal.name}
                         </div>
                     </div>
+                    <div className="topBarCredits">
+                        <span className="topBarPartner">
+                            <img src="public/images/logos/csula_mark_dark.png" alt="" />
+                            California State University, Los Angeles
+                        </span>
+                    </div>
                 </div>
                 <div id="topBarSecondary">
                     <div
