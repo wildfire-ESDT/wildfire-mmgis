@@ -410,18 +410,45 @@ function drawLegends(tools, _legend, layerUUID, display_name, opacity, shift) {
         .text(hideLegendLayerName ? '' : display_name)
     rowDiv.append(legendTitle)
 
-    // Add loading indicator placeholder
+    // Add loading indicator placeholder with ombre gradient effect
     const loadingIndicator = $('<span>')
         .attr('class', 'legend-loading-indicator')
         .attr('data-layer-uuid', layerUUID)
         .css({
             'display': 'none', // Hidden by default
             'flex-shrink': '0',
-            'color': '#4CAF50',
-            'font-size': '16px',
+            'font-size': '20px',
             'line-height': '1',
+            'position': 'relative',
         })
-        .html('<i class="mdi mdi-loading mdi-spin"></i>')
+
+    // Create SVG spinner with gradient for ombre effect
+    const spinner = $(`
+        <svg width="20" height="20" viewBox="0 0 20 20" style="display: block;">
+            <defs>
+                <linearGradient id="legend-spinner-gradient-${layerUUID}" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" style="stop-color:white;stop-opacity:1" />
+                    <stop offset="100%" style="stop-color:white;stop-opacity:0.2" />
+                </linearGradient>
+            </defs>
+            <g>
+                <animateTransform
+                    attributeName="transform"
+                    type="rotate"
+                    from="0 10 10"
+                    to="360 10 10"
+                    dur="1.2s"
+                    repeatCount="indefinite"/>
+                <circle cx="10" cy="10" r="7" fill="none"
+                        stroke="url(#legend-spinner-gradient-${layerUUID})"
+                        stroke-width="3"
+                        stroke-linecap="round"
+                        stroke-dasharray="35, 15" />
+            </g>
+        </svg>
+    `)
+
+    loadingIndicator.append(spinner)
     rowDiv.append(loadingIndicator)
 
     c.append(rowDiv)
