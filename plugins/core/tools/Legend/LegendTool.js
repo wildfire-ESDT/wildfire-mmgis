@@ -12,6 +12,10 @@ import { RESTYLED_EVENT } from '@basics/Layers_/render/dynamicStyleRuntime'
 import { getDynamicStyle } from '@basics/Layers_/render/layerDynamicStyle'
 import { extractUnits, splitValueUnits } from './legendValueUnits'
 import Help from '@basics/UserInterface_/components/Help/Help'
+import {
+    getPaginationLoadingState,
+    isLayerPaginating,
+} from '../../layertypes/Vector/source.js'
 
 const helpKey = 'LegendTool'
 
@@ -58,6 +62,22 @@ var LegendTool = {
         this._onRestyled = () => refreshLegends()
         document.addEventListener(RESTYLED_EVENT, this._onRestyled)
 
+        // Listen for pagination state changes to update loading indicators
+        this._onPaginationChanged = (e) => {
+            const layerUUID = e.detail?.layerUUID
+            console.log(
+                `[LegendTool] Received pagination event for ${layerUUID}`
+            )
+            if (layerUUID) {
+                updateLayerLoadingIndicator(layerUUID)
+            }
+        }
+        document.addEventListener(
+            'paginationStateChanged',
+            this._onPaginationChanged
+        )
+        console.log('[LegendTool] Pagination event listener registered')
+
         this.made = true
 
         let _event = new CustomEvent('madeLegendTool', {
@@ -72,6 +92,10 @@ var LegendTool = {
         this.targetId = null
         L_.unsubscribeOnLayerToggle('LegendTool')
         document.removeEventListener(RESTYLED_EVENT, this._onRestyled)
+        document.removeEventListener(
+            'paginationStateChanged',
+            this._onPaginationChanged
+        )
         this.made = false
     },
     refreshLegends: refreshLegends,
@@ -337,6 +361,13 @@ function drawLegends(tools, _legend, layerUUID, display_name, opacity, shift) {
 
     const layerConfig  = L_.layers.data[layerUUID]
 
+    // Debug: Log to understand layer identification
+    console.log('[LegendTool] Drawing legend for:', {
+        layerUUID: layerUUID,
+        display_name: display_name,
+        type: layerConfig?.type
+    })
+
     const isHeader = layerConfig.type === 'header'
 
     // Orientation of the legend, 'vertical' (default) or 'horizontal'
@@ -347,6 +378,7 @@ function drawLegends(tools, _legend, layerUUID, display_name, opacity, shift) {
 
     var c = $('<div>')
         .attr('class', 'mmgisScrollbar')
+        .attr('data-layer-legend', layerUUID) // Add identifier for updates
         .css({
             'width': '100%',
             'display': 'inline-block',
@@ -357,18 +389,59 @@ function drawLegends(tools, _legend, layerUUID, display_name, opacity, shift) {
         })
     tools.append(c)
 
-    const rowDiv = $('<div>').attr('class', 'row')
+    const rowDiv = $('<div>')
+        .attr('class', 'row')
+        .css({
+            'display': 'flex',
+            'align-items': 'center',
+            'flex-wrap': 'nowrap',
+        })
     const legendTitle = $('<p>')
         .css({
             'font-size': '13px',
             'color': 'var(--color-f)',
             'margin-bottom': isHeader ? '' : '5px',
             'padding-left': '9px',
-            'font-weight': isHeader ? 'bold' : ''
+            'font-weight': isHeader ? 'bold' : '',
+            'flex': '1 1 auto',
+            'min-width': '0',
+            'margin-right': '4px',
         })
         .text(hideLegendLayerName ? '' : display_name)
     rowDiv.append(legendTitle)
+
+    // Add loading indicator placeholder
+    const loadingIndicator = $('<span>')
+        .attr('class', 'legend-loading-indicator')
+        .attr('data-layer-uuid', layerUUID)
+        .css({
+            'display': 'none', // Hidden by default
+            'flex-shrink': '0',
+            'color': '#4CAF50',
+            'font-size': '16px',
+            'line-height': '1',
+        })
+        .html('<i class="mdi mdi-loading mdi-spin"></i>')
+    rowDiv.append(loadingIndicator)
+
     c.append(rowDiv)
+
+    // Check if layer is currently paginating and show indicator
+    const isPaginating = typeof isLayerPaginating === 'function' && isLayerPaginating(layerUUID)
+    console.log(`[LegendTool] Layer ${layerUUID} isPaginating on initial render:`, isPaginating)
+
+    if (isPaginating) {
+        loadingIndicator.css('display', 'inline-block')
+        const state = typeof getPaginationLoadingState === 'function'
+            ? getPaginationLoadingState(layerUUID)
+            : null
+        if (state) {
+            loadingIndicator.attr(
+                'title',
+                `Loading page ${state.currentPage}... (${state.totalFeatures} features so far)`
+            )
+        }
+    }
 
     // Render the layer's units as a small chip on the right of the title row.
     // Horizontal legends strip units from the per-tick labels and show them once
@@ -1083,6 +1156,48 @@ function drawLegends(tools, _legend, layerUUID, display_name, opacity, shift) {
             .on('mouseleave', function() {
                 tooltip.css('visibility', 'hidden')
             })
+    }
+}
+
+/**
+ * Update the loading indicator for a specific layer
+ * Called when pagination state changes
+ */
+function updateLayerLoadingIndicator(layerUUID) {
+    const indicator = $(`.legend-loading-indicator[data-layer-uuid="${layerUUID}"]`)
+    console.log(
+        `[LegendTool] Updating indicator for ${layerUUID}, found ${indicator.length} elements`
+    )
+
+    if (indicator.length === 0) {
+        console.warn(`[LegendTool] No indicator found for ${layerUUID}`)
+        return
+    }
+
+    const isPaginating =
+        typeof isLayerPaginating === 'function' && isLayerPaginating(layerUUID)
+    console.log(
+        `[LegendTool] Layer ${layerUUID} isPaginating: ${isPaginating}`
+    )
+
+    if (isPaginating) {
+        // Show loading indicator
+        indicator.css('display', 'inline-block')
+        const state =
+            typeof getPaginationLoadingState === 'function'
+                ? getPaginationLoadingState(layerUUID)
+                : null
+        if (state) {
+            indicator.attr(
+                'title',
+                `Loading page ${state.currentPage}... (${state.totalFeatures} features so far)`
+            )
+        }
+        console.log(`[LegendTool] Showing loading indicator for ${layerUUID}`)
+    } else {
+        // Hide loading indicator
+        indicator.css('display', 'none')
+        console.log(`[LegendTool] Hiding loading indicator for ${layerUUID}`)
     }
 }
 

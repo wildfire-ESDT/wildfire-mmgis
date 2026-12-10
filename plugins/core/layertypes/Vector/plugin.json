@@ -1690,6 +1690,48 @@
             ]
           },
           {
+            "subname": "Pagination",
+            "subdescription": "Automatically fetch all pages from paginated endpoints (e.g., ArcGIS FeatureServer). Features appear progressively as pages load.",
+            "components": [
+              {
+                "field": "variables.pagination.enabled",
+                "name": "Enable Pagination",
+                "description": "Automatically fetch all pages from paginated endpoints. When enabled, the layer will detect pagination patterns (like ArcGIS FeatureServer exceededTransferLimit) and fetch subsequent pages until all data is loaded.",
+                "type": "switch",
+                "width": 4,
+                "defaultChecked": false
+              },
+              {
+                "field": "variables.pagination.strategy",
+                "name": "Pagination Strategy",
+                "description": "'auto' automatically detects pagination patterns (recommended). 'arcgis-featureserver' explicitly uses ArcGIS FeatureServer pagination (resultOffset/resultRecordCount).",
+                "type": "dropdown",
+                "width": 4,
+                "options": [
+                  "auto",
+                  "arcgis-featureserver"
+                ],
+                "showIf": {
+                  "field": "variables.pagination.enabled",
+                  "truthy": true
+                }
+              },
+              {
+                "field": "variables.pagination.maxPages",
+                "name": "Max Pages",
+                "description": "Safety limit: stop after this many pages even if more exist. Default: 100 pages. Set to 0 for unlimited (use with caution).",
+                "type": "number",
+                "min": 0,
+                "step": 1,
+                "width": 2,
+                "showIf": {
+                  "field": "variables.pagination.enabled",
+                  "truthy": true
+                }
+              }
+            ]
+          },
+          {
             "subname": "Miscellaneous",
             "components": [
               {
@@ -1788,6 +1830,7 @@
     "map": "./map",
     "config": "./config",
     "filter": "./filter",
+    "source": "./source",
     "globe": {
       "cesium": "./globe/cesium",
       "lithosphere": "./globe/lithosphere"
